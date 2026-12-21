@@ -1,0 +1,762 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>供应链业务初始化 - 互动脑图</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html, body { height:100%; overflow:hidden; }
+  body {
+    font-family:"Microsoft YaHei","PingFang SC","Helvetica Neue",sans-serif;
+    color:#1F2329;
+    background-color:#FBFCFD;
+    background-image:radial-gradient(#E9EDF2 1px, transparent 1px);
+    background-size:24px 24px;
+  }
+
+  /* ============ 视图切换 ============ */
+  .view {
+    position:fixed; top:0; left:0; width:100%; height:100%;
+    transition:opacity .4s ease, transform .4s ease;
+  }
+  #mapView { opacity:1; transform:translateX(0); z-index:1; display:flex; flex-direction:column; }
+  #mapView.hidden { opacity:0; transform:translateX(-40px); pointer-events:none; }
+  #detailView { opacity:0; transform:translateX(60px); pointer-events:none; z-index:2; background:#FBFCFD;
+    background-image:radial-gradient(#E9EDF2 1px, transparent 1px); background-size:24px 24px; }
+  #detailView.active { opacity:1; transform:translateX(0); pointer-events:auto; }
+
+  /* ============ 脑图视图 ============ */
+  .map-topbar { display:flex; align-items:center; justify-content:space-between; padding:20px 40px 0; }
+  .brand { font-size:21px; font-weight:600; color:#1F2329; display:flex; align-items:center; gap:10px; }
+  .brand-badge {
+    width:38px; height:38px; background:#24292F; border-radius:9px;
+    display:flex; align-items:center; justify-content:center; font-size:18px; color:#fff;
+  }
+  .hint {
+    font-size:13px; color:#575C66; background:#fff; border:1px solid #EBEDF0;
+    padding:8px 18px; border-radius:20px; display:flex; align-items:center; gap:8px;
+  }
+  .pulse { width:8px; height:8px; background:#2563EB; border-radius:50%; animation:pulse 1.5s infinite; }
+  @keyframes pulse { 0%,100%{ box-shadow:0 0 0 0 rgba(37,99,235,.35);} 50%{ box-shadow:0 0 0 6px rgba(37,99,235,0);} }
+  .map-container { flex:1; overflow:auto; padding:6px 40px 10px; }
+  .map-container svg {
+    display:block;
+    width:100%;
+    max-width:940px;
+    min-width:720px;
+    height:auto;
+    margin:0 auto;
+  }
+  .map-footer { text-align:center; padding:6px 0 16px; font-size:13px; color:#9AA0AA; }
+
+  /* SVG 节点 */
+  .th { font-weight:700; font-size:15px; }
+  .ts { font-size:12px; }
+  .nd .nd-box { stroke-width:1; transition:all .2s ease; }
+  g.clickable { cursor:pointer; transform-box:fill-box; transform-origin:center; transition:transform .18s ease; }
+  g.clickable:hover { transform:translateY(-2px); }
+
+  .nd-root .nd-box { fill:#24292F; stroke:#24292F; }
+  .nd-root .nd-title { fill:#FFFFFF; }
+  g.clickable.nd-root:hover .nd-box { stroke:#2563EB; filter:drop-shadow(0 4px 10px rgba(37,99,235,.30)); }
+
+  .nd-b1 .nd-box { fill:#EFF4FE; stroke:#A8C4F5; }
+  .nd-b1 .nd-title { fill:#1D4ED8; }
+  .nd-b1 .nd-sub { fill:#5B8DEF; }
+  g.clickable.nd-b1:hover .nd-box { stroke:#2563EB; filter:drop-shadow(0 4px 10px rgba(37,99,235,.22)); }
+
+  .nd-b2 .nd-box { fill:#EBF7F4; stroke:#A5D8CF; }
+  .nd-b2 .nd-title { fill:#0C7E70; }
+  .nd-b2 .nd-sub { fill:#3FA99C; }
+  g.clickable.nd-b2:hover .nd-box { stroke:#0E9488; filter:drop-shadow(0 4px 10px rgba(14,148,136,.22)); }
+
+  .nd-l1 .nd-box { fill:#FFFFFF; stroke:#E3E8EF; }
+  .nd-l1 .nd-title { fill:#1F2329; }
+  .nd-l1 .nd-sub { fill:#7A8698; }
+  .nd-l1 .nd-bar { fill:#2563EB; }
+  g.clickable.nd-l1:hover .nd-box { stroke:#2563EB; filter:drop-shadow(0 4px 10px rgba(37,99,235,.20)); }
+
+  .nd-l2 .nd-box { fill:#FFFFFF; stroke:#E3E8EF; }
+  .nd-l2 .nd-title { fill:#1F2329; }
+  .nd-l2 .nd-sub { fill:#7A8698; }
+  .nd-l2 .nd-bar { fill:#0E9488; }
+  g.clickable.nd-l2:hover .nd-box { stroke:#0E9488; filter:drop-shadow(0 4px 10px rgba(14,148,136,.20)); }
+
+  .edge { fill:none; stroke:#C7CEDA; stroke-width:1.5; }
+  .map-note rect { fill:#FFFBEB; stroke:#E8C86E; stroke-width:1; }
+  .map-note text { fill:#92600A; font-size:13px; font-weight:600; }
+
+  /* ============ 详情视图 ============ */
+  .detail-header {
+    display:flex; align-items:center; gap:16px; padding:14px 40px;
+    background:#fff; border-bottom:1px solid #EBEDF0;
+  }
+  .back-btn {
+    background:#24292F; color:#fff; border:none; padding:9px 20px;
+    border-radius:9px; font-size:14px; font-weight:600; cursor:pointer;
+    transition:all .25s; font-family:inherit;
+  }
+  .back-btn:hover { background:#3A4048; transform:translateX(-2px); }
+  .breadcrumb { font-size:14px; color:#9AA0AA; }
+  .crumb-current { color:#1D4ED8; font-weight:600; }
+  .detail-nav { margin-left:auto; display:flex; align-items:center; gap:8px; }
+  .nav-btn {
+    width:36px; height:36px; border-radius:50%; border:1px solid #EBEDF0;
+    background:#fff; cursor:pointer; font-size:16px; color:#1F2329; transition:all .2s;
+  }
+  .nav-btn:hover:not(:disabled) { background:#2563EB; color:#fff; border-color:#2563EB; }
+  .nav-btn:disabled { opacity:.3; cursor:not-allowed; }
+  .nav-index { font-size:14px; color:#9AA0AA; min-width:56px; text-align:center; }
+  .detail-body { max-width:960px; margin:26px auto 0; padding:0 40px 40px; height:calc(100vh - 130px); overflow-y:auto; }
+  .detail-body::-webkit-scrollbar { width:6px; }
+  .detail-body::-webkit-scrollbar-thumb { background:#DDE2E9; border-radius:3px; }
+
+  .detail-hero {
+    position:relative; background:#fff; border:1px solid #EBEDF0;
+    border-radius:10px; padding:32px 36px; box-shadow:0 1px 3px rgba(16,24,40,.05);
+    margin-bottom:20px; overflow:hidden; animation:slideUp .5s ease;
+  }
+  .detail-hero::before { content:""; position:absolute; top:0; left:0; right:0; height:4px; background:linear-gradient(90deg,#2563EB,#5B8DEF); }
+  .detail-hero.teal::before { background:linear-gradient(90deg,#0E9488,#4CB3A6); }
+  .detail-hero.gray::before { background:linear-gradient(90deg,#24292F,#3F4650); }
+  @keyframes slideUp { from{ opacity:0; transform:translateY(18px);} to{ opacity:1; transform:translateY(0);} }
+  .category-badge {
+    display:inline-flex; align-items:center; gap:8px; background:#EFF4FE;
+    color:#1D4ED8; padding:6px 16px; border-radius:20px; font-size:13px; font-weight:600; margin-bottom:14px;
+  }
+  .detail-hero.teal .category-badge { background:#EBF7F4; color:#0C7E70; }
+  .detail-hero.gray .category-badge { background:#F3F4F6; color:#3F4650; }
+  .detail-hero h2 { font-size:27px; font-weight:700; margin-bottom:14px; }
+  .scenario {
+    font-size:15.5px; color:#575C66; line-height:1.9; background:#FAFBFC;
+    border:1px solid #F0F2F5; border-radius:9px; padding:16px 20px; border-left:4px solid #2563EB;
+  }
+  .detail-hero.teal .scenario { border-left-color:#0E9488; }
+  .detail-hero.gray .scenario { border-left-color:#24292F; }
+
+  .detail-section {
+    background:#fff; border:1px solid #EBEDF0; border-radius:10px;
+    padding:24px 28px; box-shadow:0 1px 3px rgba(16,24,40,.05);
+    margin-bottom:16px; animation:slideUp .5s ease;
+  }
+  .detail-section h3 { font-size:17px; font-weight:700; margin-bottom:15px; display:flex; align-items:center; gap:10px; }
+  .sec-icon {
+    width:28px; height:28px; border-radius:7px; display:flex; align-items:center;
+    justify-content:center; font-size:14px; color:#fff; flex-shrink:0;
+  }
+  .sec-icon.blue { background:#2563EB; } .sec-icon.teal { background:#0E9488; } .sec-icon.orange { background:#D97706; }
+
+  .step-list { list-style:none; counter-reset:step; }
+  .step-list li {
+    counter-increment:step; position:relative; padding:12px 0 12px 46px;
+    font-size:15px; color:#575C66; line-height:1.8; border-bottom:1px dashed #EEF0F4;
+  }
+  .step-list li:last-child { border-bottom:none; }
+  .step-list li::before {
+    content:counter(step); position:absolute; left:0; top:12px; width:28px; height:28px;
+    background:#2563EB; color:#fff; border-radius:50%;
+    display:flex; align-items:center; justify-content:center; font-size:13px; font-weight:600;
+  }
+  .step-list.teal li::before { background:#0E9488; }
+
+  .flow-row { display:flex; align-items:center; flex-wrap:wrap; gap:6px; padding:6px 0; }
+  .flow-chip {
+    background:#EFF4FE; border:1.5px solid #BFD3FB; color:#1D4ED8;
+    padding:9px 16px; border-radius:8px; font-size:14px; font-weight:600; white-space:nowrap;
+  }
+  .flow-row.teal .flow-chip { background:#EDF7F5; border-color:#B9E0D9; color:#0C7E70; }
+  .flow-arrow { color:#D97706; font-size:19px; font-weight:700; padding:0 2px; }
+
+  .fields-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(140px,1fr)); gap:12px; margin-bottom:16px; }
+  .field-chip {
+    background:#FAFBFC; border:1px solid #E5E7EB; border-radius:8px;
+    padding:14px 10px; text-align:center; font-size:15px; font-weight:600; color:#1F2329; transition:all .2s;
+  }
+  .field-chip:hover { border-color:#2563EB; color:#1D4ED8; transform:translateY(-2px); }
+  .field-chip.highlight { background:#EFF4FE; border-color:#2563EB; color:#1D4ED8; }
+
+  .rule-box { background:#FFFBEB; border:1px solid #E8C86E; border-radius:10px; padding:18px 22px; margin-top:12px; }
+  .rule-label { font-size:13px; color:#9AA0AA; margin-bottom:8px; font-weight:600; }
+  .rule-formula { font-size:20px; font-weight:700; color:#92600A; letter-spacing:.5px; margin-bottom:10px; }
+  .rule-example {
+    font-size:13.5px; color:#575C66; background:#fff; border:1px solid #F0EBD8;
+    border-radius:8px; padding:10px 14px; display:inline-block; font-family:Consolas,"Courier New",monospace;
+  }
+
+  .relation-card { background:#EDF7F5; border:1px solid #B9E0D9; border-radius:10px; padding:16px 20px; margin-top:12px; }
+  .relation-title { font-size:13px; font-weight:600; color:#0C7E70; margin-bottom:6px; }
+  .relation-text { font-size:14px; color:#575C66; line-height:1.7; }
+
+  .note-box { display:flex; align-items:flex-start; gap:12px; border-radius:10px; padding:16px 20px; }
+  .note-box.warning { background:#FFFBEB; border:1px solid #F2DFA6; }
+  .note-box.warning .note-text, .note-box.warning strong { color:#92600A; }
+  .note-box.info { background:#F0F5FF; border:1px solid #CFDEFB; }
+  .note-box.info .note-text, .note-box.info strong { color:#1E4FA8; }
+  .note-box.success { background:#F0FAF7; border:1px solid #BFE8DD; }
+  .note-box.success .note-text, .note-box.success strong { color:#0C7E70; }
+  .note-icon { font-size:20px; flex-shrink:0; }
+  .note-text { font-size:14px; line-height:1.8; color:#575C66; }
+
+  @media (max-width:900px){
+    .detail-body{ padding:0 20px 30px; } .detail-header{ padding:12px 20px; flex-wrap:wrap; }
+    .map-topbar{ padding:14px 20px 0; } .map-container{ padding:6px 10px; }
+    .detail-hero{ padding:24px; } .detail-hero h2{ font-size:22px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ==================== 脑图视图 ==================== -->
+<div class="view" id="mapView">
+  <div class="map-topbar">
+    <div class="brand"><span class="brand-badge">🧭</span>供应链业务初始化 · 互动脑图</div>
+    <div class="hint"><span class="pulse"></span>点击任意节点，穿透查看详细讲解</div>
+  </div>
+
+  <div class="map-container">
+    <svg viewBox="0 0 760 656" role="img" preserveAspectRatio="xMidYMid meet">
+      <title>供应链业务初始化互动脑图</title>
+
+      <!-- 正交圆角折线连接：横-竖-横，拐角圆弧过渡，三列严格对齐 -->
+      <g fill="none" stroke-width="1.5" stroke-linecap="round">
+        <path class="edge" d="M190 248 H208 Q218 248 218 238 V114 Q218 104 228 104 H250"/>
+        <path class="edge" d="M190 248 H208 Q218 248 218 258 V382 Q218 392 228 392 H250"/>
+        <path class="edge" d="M420 104 H440 Q450 104 450 94  V78  Q450 68  460 68  H480"/>
+        <path class="edge" d="M420 104 H440 Q450 104 450 114 V130 Q450 140 460 140 H480"/>
+        <path class="edge" d="M420 392 H440 Q450 392 450 382 V258 Q450 248 460 248 H480"/>
+        <path class="edge" d="M420 392 H440 Q450 392 450 382 V330 Q450 320 460 320 H480"/>
+        <path class="edge" d="M420 392 H480"/>
+        <path class="edge" d="M420 392 H440 Q450 392 450 402 V454 Q450 464 460 464 H480"/>
+        <path class="edge" d="M420 392 H440 Q450 392 450 402 V526 Q450 536 460 536 H480"/>
+      </g>
+
+      <!-- 根节点 -->
+      <g class="clickable nd nd-root" onclick="showDetail('root')">
+        <rect class="nd-box" x="20" y="222" width="170" height="52" rx="12"/>
+        <text class="th nd-title" x="105" y="248" text-anchor="middle" dominant-baseline="central">供应链业务初始化</text>
+      </g>
+
+      <!-- 分支：合同初始化 -->
+      <g class="clickable nd nd-b1" onclick="showDetail('contract')">
+        <rect class="nd-box" x="250" y="74" width="170" height="60" rx="12"/>
+        <text x="272" y="100" dominant-baseline="central" font-size="16">📋</text>
+        <text class="th nd-title" x="298" y="100" dominant-baseline="central">合同初始化</text>
+        <text class="ts nd-sub" x="272" y="119" dominant-baseline="central">手工录入</text>
+      </g>
+
+      <!-- 叶子：完全未执行 -->
+      <g class="clickable nd nd-l1" onclick="showDetail('contract-full')">
+        <rect class="nd-box" x="480" y="40" width="250" height="56" rx="10"/>
+        <rect class="nd-bar" x="482" y="48" width="4" height="40" rx="2"/>
+        <text x="500" y="63" dominant-baseline="central" font-size="15">📄</text>
+        <text class="th nd-title" x="524" y="63" dominant-baseline="central">完全未执行</text>
+        <text class="ts nd-sub" x="500" y="81" dominant-baseline="central">补录完整合同 → 正常执行</text>
+      </g>
+
+      <!-- 叶子：部分执行 -->
+      <g class="clickable nd nd-l1" onclick="showDetail('contract-partial')">
+        <rect class="nd-box" x="480" y="112" width="250" height="56" rx="10"/>
+        <rect class="nd-bar" x="482" y="120" width="4" height="40" rx="2"/>
+        <text x="500" y="135" dominant-baseline="central" font-size="15">📑</text>
+        <text class="th nd-title" x="524" y="135" dominant-baseline="central">部分执行</text>
+        <text class="ts nd-sub" x="500" y="153" dominant-baseline="central">补录 → 人工控制下推剩余数量</text>
+      </g>
+
+      <!-- 分支：库存初始化 -->
+      <g class="clickable nd nd-b2" onclick="showDetail('inventory')">
+        <rect class="nd-box" x="250" y="362" width="170" height="60" rx="12"/>
+        <text x="272" y="388" dominant-baseline="central" font-size="16">🗃️</text>
+        <text class="th nd-title" x="298" y="388" dominant-baseline="central">库存初始化</text>
+        <text class="ts nd-sub" x="272" y="407" dominant-baseline="central">手工录入 / 模板导入</text>
+      </g>
+
+      <!-- 叶子：初始库存单 -->
+      <g class="clickable nd nd-l2" onclick="showDetail('stock-init')">
+        <rect class="nd-box" x="480" y="220" width="250" height="56" rx="10"/>
+        <rect class="nd-bar" x="482" y="228" width="4" height="40" rx="2"/>
+        <text x="500" y="243" dominant-baseline="central" font-size="15">📦</text>
+        <text class="th nd-title" x="524" y="243" dominant-baseline="central">初始库存单</text>
+        <text class="ts nd-sub" x="500" y="261" dominant-baseline="central">批号=QC+仓库编码+0001</text>
+      </g>
+
+      <!-- 叶子：期初采购入库单 -->
+      <g class="clickable nd nd-l2" onclick="showDetail('stock-purchase')">
+        <rect class="nd-box" x="480" y="292" width="250" height="56" rx="10"/>
+        <rect class="nd-bar" x="482" y="300" width="4" height="40" rx="2"/>
+        <text x="500" y="315" dominant-baseline="central" font-size="15">🚚</text>
+        <text class="th nd-title" x="524" y="315" dominant-baseline="central">期初采购入库单</text>
+        <text class="ts nd-sub" x="500" y="333" dominant-baseline="central">已入库未收票 → 确认应付</text>
+      </g>
+
+      <!-- 叶子：期初销售出库单 -->
+      <g class="clickable nd nd-l2" onclick="showDetail('stock-sales')">
+        <rect class="nd-box" x="480" y="364" width="250" height="56" rx="10"/>
+        <rect class="nd-bar" x="482" y="372" width="4" height="40" rx="2"/>
+        <text x="500" y="387" dominant-baseline="central" font-size="15">📤</text>
+        <text class="th nd-title" x="524" y="387" dominant-baseline="central">期初销售出库单</text>
+        <text class="ts nd-sub" x="500" y="405" dominant-baseline="central">已出库未开票 → 确认应收 → 手工核销</text>
+      </g>
+
+      <!-- 叶子：期初应付单 -->
+      <g class="clickable nd nd-l2" onclick="showDetail('stock-payable')">
+        <rect class="nd-box" x="480" y="436" width="250" height="56" rx="10"/>
+        <rect class="nd-bar" x="482" y="444" width="4" height="40" rx="2"/>
+        <text x="500" y="459" dominant-baseline="central" font-size="15">💰</text>
+        <text class="th nd-title" x="524" y="459" dominant-baseline="central">期初应付单</text>
+        <text class="ts nd-sub" x="500" y="477" dominant-baseline="central">已收票未付款 → 请款付款</text>
+      </g>
+
+      <!-- 叶子：期初应收单 -->
+      <g class="clickable nd nd-l2" onclick="showDetail('stock-receivable')">
+        <rect class="nd-box" x="480" y="508" width="250" height="56" rx="10"/>
+        <rect class="nd-bar" x="482" y="516" width="4" height="40" rx="2"/>
+        <text x="500" y="531" dominant-baseline="central" font-size="15">💳</text>
+        <text class="th nd-title" x="524" y="531" dominant-baseline="central">期初应收单</text>
+        <text class="ts nd-sub" x="500" y="549" dominant-baseline="central">已开票未收款 → 收款核销</text>
+      </g>
+
+      <!-- 底部数据基准提示条 -->
+      <g class="map-note">
+        <rect x="60" y="596" width="640" height="34" rx="8"/>
+        <text x="380" y="613" text-anchor="middle" dominant-baseline="central">📌 数据基准：2026年8月结账后数据为准</text>
+      </g>
+    </svg>
+  </div>
+
+  <div class="map-footer">💡 悬停节点高亮 · 点击任意节点进入详细讲解 · 按 ESC 返回脑图</div>
+</div>
+
+<!-- ==================== 详情视图 ==================== -->
+<div class="view" id="detailView">
+  <div class="detail-header">
+    <button class="back-btn" onclick="goBack()">← 返回脑图</button>
+    <div class="breadcrumb">脑图 / <span class="crumb-current" id="crumbPath">节点</span></div>
+    <div class="detail-nav">
+      <button class="nav-btn" id="prevBtn" onclick="navDetail(-1)">‹</button>
+      <span class="nav-index" id="navIndex">1 / 7</span>
+      <button class="nav-btn" id="nextBtn" onclick="navDetail(1)">›</button>
+    </div>
+  </div>
+  <div class="detail-body" id="detailBody"></div>
+</div>
+
+<script>
+  /* ============ 详情数据 ============ */
+  const details = {
+    'contract-full': {
+      crumb: '合同初始化 / 完全未执行',
+      color: 'blue',
+      category: '合同初始化 · 场景一', icon: '📄', title: '完全未执行的合同',
+      scenario: '合同已签订但尚未发生任何执行动作（未下推订单、未收发货、未结算）的合同。',
+      steps: [
+        '在系统内手工补录完整的合同信息（合同主体、标的、金额、期限等）',
+        '录入完成后，合同进入正常执行流程',
+        '后续业务按标准流程下推订单、收发货、结算'
+      ],
+      flow: ['手工录入', '补录完整合同', '合同生效', '正常执行'],
+      note: { type: 'success', icon: '✔', text: '此场景相对简单，只需确保合同信息<strong>完整、准确</strong>录入即可。' }
+    },
+    'contract-partial': {
+      crumb: '合同初始化 / 部分执行',
+      color: 'blue',
+      category: '合同初始化 · 场景二', icon: '📑', title: '部分执行的合同',
+      scenario: '合同已签订且已发生部分执行（已下推部分订单、已收发部分货物），但尚未全部执行完毕的合同。',
+      steps: [
+        '在系统内补录完整的合同（含合同总量、总金额等完整信息）',
+        '已执行部分做相应标记或处理，避免重复执行',
+        '后续执行人工控制，仅下推剩余未执行数量的订单'
+      ],
+      flow: ['补录完整合同', '区分已/未执行', '人工控制下推', '剩余数量订单'],
+      note: { type: 'warning', icon: '⚠', text: '已执行数量与未执行数量需<strong>清晰区分</strong>，下推订单时<strong>人工核对剩余可执行数量</strong>，防止超量执行。' }
+    },
+    'stock-init': {
+      crumb: '库存初始化 / 初始库存单',
+      color: 'teal',
+      category: '库存初始化 · 单据 1/5', icon: '📦', title: '初始库存单',
+      scenario: '系统上线时的库存基线数据，记录各组织在各仓库的物料期初库存。',
+      fields: ['组织', '物料', '数量', '金额', '仓库', '批号'],
+      fieldsHighlight: [5],
+      batchRule: true,
+      note: { type: 'info', icon: 'ℹ', text: '库存初始化数据截至<strong>2026年8月</strong>，以<strong>8月结账后数据</strong>为准。' }
+    },
+    'stock-purchase': {
+      crumb: '库存初始化 / 期初采购入库单',
+      color: 'teal',
+      category: '库存初始化 · 单据 2/5', icon: '🚚', title: '期初采购入库单',
+      scenario: '存在「已入库未收票（未确认应付）」业务场景的公司。即货物已验收入库，但供应商尚未开具发票，系统内尚未确认应付账款。',
+      steps: [
+        '收集整理期初采购入库单明细',
+        '纳入系统，用于后续确认应付业务处理',
+        '后续收到发票后，基于期初入库单进行发票匹配与应付确认'
+      ],
+      flow: ['已入库', '未收票', '纳入系统', '确认应付'],
+      note: { type: 'info', icon: 'ℹ', text: '此单据是连接<strong>实物入库</strong>与<strong>财务应付</strong>的关键桥梁。' }
+    },
+    'stock-sales': {
+      crumb: '库存初始化 / 期初销售出库单',
+      color: 'teal',
+      category: '库存初始化 · 单据 3/5', icon: '📤', title: '期初销售出库单',
+      scenario: '存在「已出库未开票（未确认应收）」业务场景的公司。即货物已发出，但尚未向客户开具发票，系统内尚未确认应收账款。',
+      steps: [
+        '收集整理期初销售出库单明细',
+        '纳入系统，用于后续确认应收业务处理',
+        '后续开票后，基于期初出库单确认应收',
+        '后续收款形成的收款单，需要和应收单进行手工核销'
+      ],
+      flow: ['已出库', '未开票', '纳入系统', '确认应收', '手工核销'],
+      note: { type: 'warning', icon: '⚠', text: '后续收款形成的<strong>收款单需要和应收单进行手工核销</strong>，请务必做好单据关联登记。' }
+    },
+    'stock-payable': {
+      crumb: '库存初始化 / 期初应付单',
+      color: 'teal',
+      category: '库存初始化 · 单据 4/5', icon: '💰', title: '期初应付单',
+      scenario: '存在「已收票未付款」业务场景的公司。即已收到供应商发票并确认应付，但尚未实际付款的业务。',
+      steps: [
+        '收集整理期初应付单明细（供应商、金额、到期日等）',
+        '纳入系统，用于后续请款付款业务处理',
+        '后续基于期初应付单发起资金支付申请，完成付款流程'
+      ],
+      flow: ['已收票', '未付款', '纳入系统', '请款付款'],
+      note: { type: 'info', icon: 'ℹ', text: '后续<strong>依据期初应付单</strong>进行请款付款业务处理。' }
+    },
+    'stock-receivable': {
+      crumb: '库存初始化 / 期初应收单',
+      color: 'teal',
+      category: '库存初始化 · 单据 5/5', icon: '💳', title: '期初应收单',
+      scenario: '存在「已开票未收款」业务场景的公司。即已向客户开具发票并确认应收，但尚未收到客户付款的业务。',
+      steps: [
+        '收集整理期初应收单明细（客户、金额、到期日等）',
+        '纳入系统，用于后续收款核销业务处理',
+        '后续收到客户付款后，基于期初应收单进行收款核销'
+      ],
+      flow: ['已开票', '未收款', '纳入系统', '收款核销'],
+      relation: '与期初销售出库单配合：出库单确认应收 → 应收单记录债权 → 收款单手工核销应收单，形成完整闭环。',
+      note: { type: 'success', icon: '✔', text: '<strong>依据期初应收单</strong>进行收款核销业务处理，确保应收债权完整记录。' }
+    }
+  };
+
+  /* 分支/根节点总览数据 */
+  const branchDetails = {
+    'root': {
+      crumb: '供应链业务初始化',
+      color: 'gray',
+      category: '培训总览', icon: '🧭', title: '供应链业务初始化总览',
+      scenario: '系统上线前，需要将历史业务数据初始化到新系统中，包含合同与库存两大板块。',
+      steps: [
+        '合同初始化：完全未执行的合同直接补录完整合同；部分执行的合同补录后人工控制下推剩余数量',
+        '库存初始化：截至2026年8月结账后数据，涵盖初始库存单、期初采购入库单、期初销售出库单、期初应付单、期初应收单五类单据',
+        '录入方式：手工录入 或 模板导入'
+      ],
+      flow: ['合同初始化', '库存初始化', '数据基准 2026.08', '系统上线'],
+      note: { type: 'warning', icon: '⚠', text: '<strong>数据基准：</strong>库存初始化数据截至2026年8月，以<strong>8月结账后数据</strong>为准。' }
+    },
+    'contract': {
+      crumb: '合同初始化',
+      color: 'blue',
+      category: '合同初始化 · 总览', icon: '📋', title: '合同初始化',
+      scenario: '将系统上线前已签订的历史合同补录至新系统，分为完全未执行与部分执行两类场景，均采用手工录入方式。',
+      steps: [
+        '完全未执行的合同：在系统内补录完整的合同，后续正常执行',
+        '部分执行的合同：在系统内补录完整合同，后续人工控制下推剩余未执行数量的订单',
+        '点击下方相关场景卡片，可查看具体操作详解'
+      ],
+      flow: ['完全未执行', '补录完整合同', '部分执行', '人工控制下推'],
+      note: { type: 'info', icon: 'ℹ', text: '请根据合同的实际执行状态，<strong>选择对应场景</strong>进行处理。' }
+    },
+    'inventory': {
+      crumb: '库存初始化',
+      color: 'teal',
+      category: '库存初始化 · 总览', icon: '🗃️', title: '库存初始化',
+      scenario: '将系统上线时的库存基线及在途业务数据初始化至新系统，采用手工录入或模板导入方式，数据截至2026年8月结账后。',
+      steps: [
+        '初始库存单：录入组织、物料、数量、金额、仓库、批号',
+        '期初采购入库单：处理已入库未收票场景，用于确认应付',
+        '期初销售出库单：处理已出库未开票场景，用于确认应收，后续收款单手工核销',
+        '期初应付单：处理已收票未付款场景，用于请款付款',
+        '期初应收单：处理已开票未收款场景，用于收款核销'
+      ],
+      flow: ['初始库存单', '采购/销售出库单', '应付/应收单', '系统上线'],
+      note: { type: 'warning', icon: '⚠', text: '五类单据对应<strong>五种业务场景</strong>，请按公司实际情况<strong>核对是否适用</strong>后再收集数据。' }
+    }
+  };
+
+  /* 节点顺序（叶子节点上一页/下一页导航） */
+  const nodeOrder = ['contract-full', 'contract-partial', 'stock-init', 'stock-purchase', 'stock-sales', 'stock-payable', 'stock-receivable'];
+  let currentIndex = 0;
+
+  /* ============ 渲染 ============ */
+  function renderDetail(id) {
+    const data = details[id] || branchDetails[id];
+    if (!data) return;
+
+    const isTeal = data.color === 'teal';
+    const isGray = data.color === 'gray';
+    const heroClass = isTeal ? ' teal' : (isGray ? ' gray' : '');
+
+    let html = '';
+
+    /* Hero */
+    html += `<div class="detail-hero${heroClass}">
+      <span class="category-badge">${data.icon} ${data.category}</span>
+      <h2>${data.title}</h2>
+      <div class="scenario">${data.scenario}</div>
+    </div>`;
+
+    /* 核心字段 */
+    if (data.fields) {
+      html += `<div class="detail-section">
+        <h3><span class="sec-icon ${isTeal ? 'teal' : 'blue'}">▤</span>核心字段</h3>
+        <div class="fields-grid">`;
+      data.fields.forEach((f, i) => {
+        const hl = data.fieldsHighlight && data.fieldsHighlight.includes(i) ? ' highlight' : '';
+        html += `<div class="field-chip${hl}">${f}</div>`;
+      });
+      html += `</div>`;
+      if (data.batchRule) {
+        html += `<div class="rule-box">
+          <div class="rule-label">批号规则</div>
+          <div class="rule-formula">批号 = QC + 仓库编码 + 0001</div>
+          <span class="rule-example">示例：仓库编码 WH01 → 批号 LOTWH010001</span>
+          <span class="rule-example" style="margin-left:8px">后续递增：LOTWH010002 · LOTWH010003 …</span>
+        </div>`;
+      }
+      html += `</div>`;
+    }
+
+    /* 操作步骤 */
+    if (data.steps) {
+      html += `<div class="detail-section">
+        <h3><span class="sec-icon ${isTeal ? 'teal' : 'blue'}">①</span>操作步骤</h3>
+        <ol class="step-list ${isTeal ? 'teal' : ''}">`;
+      data.steps.forEach(s => { html += `<li>${s}</li>`; });
+      html += `</ol></div>`;
+    }
+
+    /* 业务流转 */
+    if (data.flow) {
+      html += `<div class="detail-section">
+        <h3><span class="sec-icon orange">➜</span>业务流转</h3>
+        <div class="flow-row ${isTeal ? 'teal' : ''}">`;
+      data.flow.forEach((f, i) => {
+        if (i > 0) html += `<span class="flow-arrow">→</span>`;
+        html += `<span class="flow-chip">${f}</span>`;
+      });
+      html += `</div></div>`;
+    }
+
+    /* 关联业务 */
+    if (data.relation) {
+      html += `<div class="detail-section">
+        <h3><span class="sec-icon teal">⇄</span>关联业务</h3>
+        <div class="relation-card">
+          <div class="relation-title">与期初销售出库单的闭环关系</div>
+          <div class="relation-text">${data.relation}</div>
+        </div>
+      </div>`;
+    }
+
+    /* 重点提醒 */
+    if (data.note) {
+      html += `<div class="detail-section">
+        <h3><span class="sec-icon orange">!</span>重点提醒</h3>
+        <div class="note-box ${data.note.type}">
+          <span class="note-icon">${data.note.icon}</span>
+          <div class="note-text">${data.note.text}</div>
+        </div>
+      </div>`;
+    }
+
+    document.getElementById('detailBody').innerHTML = html;
+    document.getElementById('crumbPath').textContent = data.crumb;
+    document.getElementById('detailBody').scrollTop = 0;
+  }
+
+  /* ============ 导航 ============ */
+  function showDetail(id) {
+    const isLeaf = details.hasOwnProperty(id);
+    if (isLeaf) {
+      currentIndex = nodeOrder.indexOf(id);
+      document.getElementById('prevBtn').disabled = currentIndex === 0;
+      document.getElementById('nextBtn').disabled = currentIndex === nodeOrder.length - 1;
+      document.getElementById('navIndex').textContent = (currentIndex + 1) + ' / ' + nodeOrder.length;
+    } else {
+      document.getElementById('prevBtn').disabled = true;
+      document.getElementById('nextBtn').disabled = true;
+      document.getElementById('navIndex').textContent = '总览';
+    }
+
+    renderDetail(id);
+
+    document.getElementById('mapView').classList.add('hidden');
+    document.getElementById('detailView').classList.add('active');
+  }
+
+  function navDetail(dir) {
+    const newIndex = currentIndex + dir;
+    if (newIndex >= 0 && newIndex < nodeOrder.length) {
+      showDetail(nodeOrder[newIndex]);
+    }
+  }
+
+  function goBack() {
+    document.getElementById('detailView').classList.remove('active');
+    document.getElementById('mapView').classList.remove('hidden');
+  }
+
+  /* ESC 返回脑图 */
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      goBack();
+    }
+  });
+
+  /* ===== 节点文字自动换行：防止标题/副标题超出节点边框 =====
+     关键设计：
+     ① 双触发：DOMContentLoaded + 30ms 后跑一次（静态 SVG 场景）；
+                document.fonts.ready 后再跑一次（字体异步加载导致 getComputedTextLength 早期返回 0 的场景）；
+                这意味着同一函数最多跑两次，靠 data-wrapped='1' 守卫保证幂等
+     ② 防御性截断：万一 getComputedTextLength 失效（返回 0），强制按字符数硬截断加省略号兜底
+     ③ 动态生成场景：buildMap() 末尾调用 autoWrapNodeText() 时也会自动 wrap
+     ④ 推荐节点宽度（供动态生成器参考，不要再缩窄）：
+        - ROOT_W = 240  （根节点矩形宽度）
+        - BR_W   = 220  （分支节点矩形宽度）
+        - LEAF_W = 300  （叶子节点矩形宽度）
+  */
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+
+  function measureText(textEl, str) {
+    const probe = document.createElementNS(SVG_NS, 'tspan');
+    probe.textContent = str;
+    textEl.appendChild(probe);
+    let w = 0;
+    try { w = probe.getComputedTextLength(); } catch (e) { w = 0; }
+    textEl.removeChild(probe);
+    return w;
+  }
+
+  /**
+   * 估算字符宽度的兜底：万一 getComputedTextLength 返回 0，
+   * 用平均字符宽度（中文 12px / ASCII 6.5px / 箭头 12px）估算，避免漏判。
+   */
+  function estimateCharWidth(ch, fontSize) {
+    if (/[\u4e00-\u9fa5\u3000-\u303f\uff00-\uffef]/.test(ch)) return fontSize;        // CJK + 全角符号
+    if (/[→←↑↓]/.test(ch)) return fontSize;                                            // 箭头
+    if (/[a-zA-Z0-9]/.test(ch)) return fontSize * 0.55;                                // 英文/数字
+    if (ch === ' ') return fontSize * 0.35;                                            // 空格
+    return fontSize * 0.6;
+  }
+  function estimateTextWidth(str, fontSize) {
+    let w = 0;
+    for (const ch of str) w += estimateCharWidth(ch, fontSize);
+    return w;
+  }
+
+  function forceEllipsis(textEl, full, maxWidth, fontSize) {
+    /* 测量函数完全失效时（getComputedTextLength 持续返回 0）的兜底 */
+    let lo = 0, hi = full.length, bestLen = 0;
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1;
+      if (estimateTextWidth(full.slice(0, mid) + '…', fontSize) <= maxWidth) {
+        bestLen = mid; lo = mid + 1;
+      } else hi = mid - 1;
+    }
+    textEl.textContent = full.slice(0, Math.max(1, bestLen)) + '…';
+  }
+
+  function autoWrapNodeText() {
+    document.querySelectorAll('.nd').forEach(function (nd) {
+      const box = nd.querySelector('.nd-box');
+      if (!box) return;
+      const boxX = parseFloat(box.getAttribute('x'));
+      const boxW = parseFloat(box.getAttribute('width'));
+
+      nd.querySelectorAll('.nd-title, .nd-sub').forEach(function (textEl) {
+        if (textEl.dataset.wrapped === '1') return;
+        const full = (textEl.textContent || '').trim();
+        if (!full) return;
+        const textX = parseFloat(textEl.getAttribute('x'));
+        const textY = parseFloat(textEl.getAttribute('y'));
+        const anchor = textEl.getAttribute('text-anchor') || 'start';   // SVG 默认 start
+        const maxWidth = anchor === 'middle' ? (boxW - 24) : (boxX + boxW - textX - 14);
+        if (maxWidth <= 20) return;
+
+        const isSub = textEl.classList.contains('nd-sub');
+        const fontSize = isSub ? 12 : (textEl.classList.contains('nd-title') ? (parseFloat(textEl.getAttribute('font-size')) || 15) : 15);
+        const lineH = isSub ? 14 : 17;
+
+        // 测量；若 SVG 度量返回 0（字体未加载），改用估算
+        let measured = measureText(textEl, full);
+        if (measured <= 0) measured = estimateTextWidth(full, fontSize);
+
+        // 整行不超宽则跳过
+        if (measured <= maxWidth) {
+          // 仍然为正常文本打上 wrapped 标记，避免重复测量
+          textEl.dataset.wrapped = '1';
+          return;
+        }
+
+        // 按字符累积断行
+        const chars = Array.from(full);
+        const lines = [];
+        let cur = '';
+        for (let i = 0; i < chars.length; i++) {
+          const test = cur + chars[i];
+          let w = measureText(textEl, test);
+          if (w <= 0) w = estimateTextWidth(test, fontSize);
+          if (cur !== '' && w > maxWidth) {
+            lines.push(cur);
+            cur = chars[i];
+          } else {
+            cur = test;
+          }
+        }
+        if (cur) lines.push(cur);
+        if (lines.length <= 1) {
+          // 单行就超宽：硬截断 + 省略号
+          forceEllipsis(textEl, full, maxWidth, fontSize);
+          textEl.dataset.wrapped = '1';
+          return;
+        }
+
+        // 最多 2 行，超出部分用省略号截断
+        if (lines.length > 2) {
+          lines.length = 2;
+          if (!/[…\.。]$/.test(lines[1])) lines[1] = lines[1].replace(/.$/, '') + '…';
+        }
+
+        const startY = textY - (lines.length - 1) * lineH / 2;
+        textEl.textContent = '';
+        lines.forEach(function (line, idx) {
+          const tspan = document.createElementNS(SVG_NS, 'tspan');
+          tspan.setAttribute('x', textX);
+          tspan.setAttribute('y', (startY + idx * lineH).toFixed(1));
+          if (anchor) tspan.setAttribute('text-anchor', anchor);
+          tspan.textContent = line;
+          textEl.appendChild(tspan);
+        });
+        textEl.dataset.wrapped = '1';
+      });
+    });
+  }
+
+  /* 页面就绪后执行自动换行（SVG 需渲染后才能测量文字宽度）。
+     双触发保证字体异步加载场景下也能正确测量：
+       1) 30ms 后跑一次（多数情况字体已就绪）
+       2) document.fonts.ready 后再跑一次（fonts API 可用时）
+     同一函数多次调用靠 data-wrapped='1' 守卫保证幂等。 */
+  function initAutoWrap() {
+    setTimeout(autoWrapNodeText, 30);
+    if (typeof document !== 'undefined' && document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(autoWrapNodeText).catch(function () {});
+    }
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initAutoWrap);
+  } else {
+    initAutoWrap();
+  }
+</script>
+
+</body>
+</html>

@@ -1,0 +1,28 @@
+{
+  "name": "training-material-generator",
+  "version": "1.0.1",
+  "build_id": null,
+  "local_revision": null,
+  "skill_entry": "SKILL.md",
+  "version_source": "SKILL.md version",
+  "profile": "standard",
+  "files": 6,
+  "entry": "SKILL.md",
+  "artifact_role": "package-validation-report",
+  "importable_workflow": false,
+  "static_validation": "passed",
+  "runtime_test": "not_run",
+  "target_import": "not_verified",
+  "target_invocation": "not_verified",
+  "marketplace_publication": "not_submitted",
+  "limits": [
+    "Inline Markdown links only",
+    "No dynamic-path or runtime execution check",
+    "Secret pattern scan is not a comprehensive audit",
+    "Target platform acceptance not proven"
+  ],
+  "sha256": "8795acb94ed36a01e73ecce9e8707b3bf523ce0d8e125c675a1f71e6872d26ab",
+  "bytes": 39875,
+  "zip": "training-material-generator-standard-v1.0.1.zip",
+  "zip_readback": "passed"
+}

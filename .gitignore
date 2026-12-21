@@ -1,0 +1,4 @@
+.workbuddy/
+backups/
+__pycache__/
+*.pyc

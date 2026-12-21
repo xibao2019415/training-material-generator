@@ -1,0 +1,86 @@
+{
+  "zip": "training-material-generator-folder-v1.0.1.zip",
+  "zip_sha256": "6ba32bf82b0eced60b06f12a421c5340bebbff5c743eed23abe4f35e73ded907",
+  "clients": {
+    "claude-code": {
+      "skills_root": "C:\\Users\\Administrator\\.claude\\skills",
+      "steps": {
+        "import": "passed",
+        "entry_layout": "passed",
+        "resource_integrity": "passed",
+        "export": {
+          "exit_code_zero": true,
+          "utf8_html": true,
+          "has_svg": true,
+          "preserve_aspect_ratio": true,
+          "has_all_nodes": true,
+          "no_external_script_or_css": true
+        }
+      },
+      "passed": true,
+      "export_file": "D:\\WorkBuddy\\2026-12-21-18-01-16\\exports\\claude-code\\demo-mindmap.html",
+      "export_bytes": 37203,
+      "export_sha256": "1fc577ae8459805f3a8c617a8a12fbed3f598e9efcd9b54622a812e7f6bf0e13"
+    },
+    "cursor": {
+      "skills_root": "C:\\Users\\Administrator\\.cursor\\skills",
+      "steps": {
+        "import": "passed",
+        "entry_layout": "passed",
+        "resource_integrity": "passed",
+        "export": {
+          "exit_code_zero": true,
+          "utf8_html": true,
+          "has_svg": true,
+          "preserve_aspect_ratio": true,
+          "has_all_nodes": true,
+          "no_external_script_or_css": true
+        }
+      },
+      "passed": true,
+      "export_file": "D:\\WorkBuddy\\2026-12-21-18-01-16\\exports\\cursor\\demo-mindmap.html",
+      "export_bytes": 37203,
+      "export_sha256": "1fc577ae8459805f3a8c617a8a12fbed3f598e9efcd9b54622a812e7f6bf0e13"
+    },
+    "github-copilot": {
+      "skills_root": "D:\\WorkBuddy\\2026-12-21-18-01-16\\.github\\skills",
+      "steps": {
+        "import": "passed",
+        "entry_layout": "passed",
+        "resource_integrity": "passed",
+        "export": {
+          "exit_code_zero": true,
+          "utf8_html": true,
+          "has_svg": true,
+          "preserve_aspect_ratio": true,
+          "has_all_nodes": true,
+          "no_external_script_or_css": true
+        }
+      },
+      "passed": true,
+      "export_file": "D:\\WorkBuddy\\2026-12-21-18-01-16\\exports\\github-copilot\\demo-mindmap.html",
+      "export_bytes": 37203,
+      "export_sha256": "1fc577ae8459805f3a8c617a8a12fbed3f598e9efcd9b54622a812e7f6bf0e13"
+    },
+    "hermes": {
+      "skills_root": "C:\\Users\\Administrator\\.hermes\\skills",
+      "steps": {
+        "import": "passed",
+        "entry_layout": "passed",
+        "resource_integrity": "passed",
+        "export": {
+          "exit_code_zero": true,
+          "utf8_html": true,
+          "has_svg": true,
+          "preserve_aspect_ratio": true,
+          "has_all_nodes": true,
+          "no_external_script_or_css": true
+        }
+      },
+      "passed": true,
+      "export_file": "D:\\WorkBuddy\\2026-12-21-18-01-16\\exports\\hermes\\demo-mindmap.html",
+      "export_bytes": 37203,
+      "export_sha256": "1fc577ae8459805f3a8c617a8a12fbed3f598e9efcd9b54622a812e7f6bf0e13"
+    }
+  }
+}

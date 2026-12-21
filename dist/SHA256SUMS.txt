@@ -1,0 +1,2 @@
+6ba32bf82b0eced60b06f12a421c5340bebbff5c743eed23abe4f35e73ded907  training-material-generator-folder-v1.0.1.zip
+8795acb94ed36a01e73ecce9e8707b3bf523ce0d8e125c675a1f71e6872d26ab  training-material-generator-standard-v1.0.1.zip
