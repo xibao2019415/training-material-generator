@@ -19,11 +19,11 @@
 
 ## 下载与安装
 
-目标仓库：`https://github.com/xibao2019415/training-material-generator`（截至 2026-12-21 尚未创建）。
+目标仓库：`https://github.com/xibao2019415/training-material-generator`（已公开发布，Release `v1.0.1`）。
 
 - 文件夹包（推荐，用于上述四个客户端）：`https://github.com/xibao2019415/training-material-generator/releases/latest/download/training-material-generator-folder-v1.0.1.zip`
 - 根入口标准包：`https://github.com/xibao2019415/training-material-generator/releases/latest/download/training-material-generator-standard-v1.0.1.zip`
-- 校验清单：`dist/SHA256SUMS.txt`
+- 校验清单：`https://github.com/xibao2019415/training-material-generator/releases/latest/download/SHA256SUMS.txt`（本地副本 `dist/SHA256SUMS.txt`）
 
 安装：解压文件夹包，把 `training-material-generator/` 整个目录放到上表对应 skills 根下，形成 `<skills-root>/training-material-generator/SKILL.md`。**不要**形成 `training-material-generator/training-material-generator/SKILL.md` 双重目录。使用根入口标准包时按目标客户端要求解压。
 
@@ -57,8 +57,8 @@ exports/                                    # 演练产物与报告
 
 ## 验证边界
 
-- 已完成：源码静态校验、两份 ZIP 回读、脚本语法编译、README 下载链接与 SHA256 离线核对、四端目录级导入与 HTML 导出演练。
-- 未完成：Claude Code / Cursor / GitHub Copilot / Hermes 客户端内的真实发现与召唤；第三方导出依赖与真实培训素材端到端生成；GitHub 仓库与 Release 创建（连接器权限不足，见 `VERIFICATION.md`）。
+- 已完成：源码静态校验、两份 ZIP 回读、脚本语法编译、README 下载链接与 SHA256 离线核对、四端目录级导入与 HTML 导出演练、GitHub 公开仓库与 `v1.0.1` Release 上传，以及 3 个资产公开下载哈希实测（见 `VERIFICATION.md`）。
+- 未完成：Claude Code / Cursor / GitHub Copilot / Hermes 客户端内的真实发现与召唤；第三方导出依赖与真实培训素材端到端生成。
 
 ## 授权与内容提示
 
@@ -66,16 +66,14 @@ exports/                                    # 演练产物与报告
 - 已在公开候选包中把企业/制度示例替换为虚构名称（如 `示例企业`、`WH01 → LOTWH010001`）。
 - 版本号已定为 `1.0.1`（以 `SKILL.md` 为准，2026-12-21 用户确认）；安装源元数据中的 `1.0.4` 仅作历史来源记录，不作为本次发行版本。
 
-## 本地建库与发布命令（GitHub 连接器无建库权限时使用）
+## 复现本地建库与发布命令（本次实际执行路径）
 
 ```bash
-git init
-git add .
-git commit -m "Release v1.0.1: cross-platform skill packages"
-git branch -M main
-git remote add origin https://github.com/xibao2019415/training-material-generator.git
-git push -u origin main
-# 在 GitHub 网页先创建同名空仓库（不初始化 README），再执行上面的 push
-# 随后用 gh 创建 Release 并上传 dist/*.zip 与 dist/SHA256SUMS.txt：
-# gh release create v1.0.1 dist/*.zip dist/SHA256SUMS.txt --notes-file RELEASE-NOTES-v1.0.1.md
+gh auth login --web --git-protocol https
+gh repo create xibao2019415/training-material-generator --public --source=. --remote=origin --push
+gh release create v1.0.1 dist/training-material-generator-folder-v1.0.1.zip \
+  dist/training-material-generator-standard-v1.0.1.zip dist/SHA256SUMS.txt \
+  --title "v1.0.1 跨平台技能适配发布" --notes-file RELEASE-NOTES-v1.0.1.md
 ```
+
+若本机经代理访问 `github.com/login` 出现 TLS 中断，可强制 HTTP/1.1：`GODEBUG=http2client=0 gh auth login --web --git-protocol https`。
