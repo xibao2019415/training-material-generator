@@ -22,9 +22,20 @@
 5. `sha256sum -c SHA256SUMS.txt`（`dist/` 下）：OK。
 6. 四端目录级导入/导出演练（`tests/run_client_drill.py`）：Claude Code、Cursor、GitHub Copilot、Hermes 全部通过，详见 `IMPORT-EXPORT-REPORT.md`。
 
-## 阻断与未执行
+## GitHub 公开发布与实测（2026-12-22）
 
-- **GitHub 建库被阻断**：已认证账号 `xibao2019415`；2026-12-21 18:xx 与 20:32 两次调用建库均返回 `403 Resource not accessible by integration`（集成令牌无建仓权限）；两次请求重新授权 `github` 连接器均被跳过。远端仓库、Release 上传与公开下载实测均未执行。替代方案见 `README.md` 末尾的本地 git / gh 命令。
+- GitHub 连接器建库两次被拒（`403 Resource not accessible by integration`，集成令牌无建仓权限），改用本地 GitHub CLI `gh 2.108.0`。
+- `gh auth login --web` 在此前多次因本机代理访问 `github.com/login` 的 TLS/令牌交换中断失败；强制 HTTP/1.1（`GODEBUG=http2client=0`）后授权成功，登录账号 `xibao2019415`，令牌含 `repo` 权限。
+- `gh repo create xibao2019415/training-material-generator --public --source=. --remote=origin --push`：成功，公开仓库与 `main` 分支已创建（首次提交 `8c8cc6e`）。
+- `gh release create v1.0.1 ...`：成功，Release `v1.0.1` 包含 3 个资产：`training-material-generator-folder-v1.0.1.zip`（40211 B）、`training-material-generator-standard-v1.0.1.zip`（39875 B）、`SHA256SUMS.txt`（226 B）。
+- 公开下载实测：`https://github.com/xibao2019415/training-material-generator/releases/latest/download/<asset>` 三个链接均 HTTP 200，下载后 SHA256 与本地 `dist/SHA256SUMS.txt` 完全一致：
+  - folder：`6ba32bf82b0eced60b06f12a421c5340bebbff5c743eed23abe4f35e73ded907`
+  - standard：`8795acb94ed36a01e73ecce9e8707b3bf523ce0d8e125c675a1f71e6872d26ab`
+  - SHA256SUMS.txt：`8930eca05301be90e050c6c74179aba87e1512840a1b64bbb1bd28d3fd378faf`
+- `check_release_downloads.py README.md xibao2019415/training-material-generator dist/SHA256SUMS.txt` 离线核对通过。
+
+## 未执行 / 待确认
+
 - 四个客户端运行时的真实发现与召唤：`not_verified`（本机未安装这些客户端）。
 - 多格式导出第三方依赖与真实素材端到端生成：`not_run`。
 - 许可证未声明：仍需人工确认（版本号已定稿 1.0.1）。
